@@ -40,7 +40,7 @@ jobs:
       - name: Install ASR deps (faster-whisper)
         run: |
           python3 -m pip install --upgrade pip -q
-          python3 -m pip install -q faster-whisper numpy
+          python3 -m pip install -q faster-whisper numpy scipy
           python3 -c "import faster_whisper, ctranslate2; print('faster-whisper ok', faster_whisper.__version__, 'ct2', ctranslate2.__version__)"
       - name: Restore ASR words + whisper model cache
         id: asr-cache
@@ -57,6 +57,14 @@ jobs:
           WHISPER_CACHE: ${{ github.workspace }}/whisper_models
           ASR_MODEL: small
         run: python3 scripts/prepare_all.py --reuse-asr
+      - name: Save ASR words + whisper model cache
+        if: always() && hashFiles('out/asr_words.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            out/asr_words.json
+            whisper_models
+          key: asr-small-v1-${{ hashFiles('voice_src/full.wav') }}
       - name: Validate generated episodes against engine registries
         run: |
           node scripts/keys.mjs > /tmp/keys.json
