@@ -3,6 +3,8 @@
 import { G } from './wkit.js';
 import { wCamp, wSteppe, wSnow, wTown, wGoldTown, wParis, wLondon, wHarborTown, wCove } from './wset1.js';
 import { wPalace, wInterior, wEgypt, wCityGate, wField, wRomanCamp, wRiverNight, wMarket, wDeck } from './wset2.js';
+import { wTent, wFridge, wHall, wPress, wBakery, wChurch } from './wset3.js';
+import { wCave, wDepot, wDig, wBattlefield, wAlpsPass, wVillage, wCanyon } from './wset4.js';
 
 export const WORLD_DEFS = {
   // 1 sand_rice (desert war camp, day)
@@ -59,6 +61,30 @@ export const WORLD_DEFS = {
   interior_lab:  [wInterior, { mode: 'lab', wall: '#6a727a', wall2: '#4e565e', wood: '#4a3626', floor: '#6a4a30', floor2: '#5a3e28', shelfX: 2.7, shelfW: 3.4, frames: [[-0.6, 3.0, 0.9, 1.1, '#5a7a8a']], rug: '#3a4a5a', rug2: '#c9a24a', winX: -3.3, skyWall: '#8ab8d8', skyWall2: '#c8e0f0' }],
   market_bazaar: [wMarket, {}],
   palace_night:  [wPalace, { night: true, wall: '#4a2246', wall2: '#341630', floor: '#d8ccb8', floor2: '#c4b49c', gold: '#e6b84a', teal: '#2a5a8a', rug: '#6a2244', rug2: '#e6b84a', curt: '#2a5a8a' }],
+  // ---- v2 detailed sets ----
+  tent_war:      [wTent, {}],
+  tent_blue:     [wTent, { flag: '#3a5a9a', rug: '#3a5a6a', valance: '#2f4a7a', tableTop: '#7a5030' }],
+  fridge_room:   [wFridge, {}],
+  hall_council:  [wHall, { mode: 'council' }],
+  hall_bank:     [wHall, { mode: 'bank' }],
+  hall_museum:   [wHall, { mode: 'museum' }],
+  press_print:   [wPress, { mode: 'print' }],
+  press_news:    [wPress, { mode: 'news' }],
+  press_radio:   [wPress, { mode: 'radio', night: true }],
+  bakery_roman:  [wBakery, {}],
+  church_village:[wChurch, {}],
+  cave_pirates:  [wCave, { night: true }],
+  cave_day:      [wCave, {}],
+  depot_1940:    [wDepot, {}],
+  dig_piltdown:  [wDig, {}],
+  battle_day:    [wBattlefield, {}],
+  battle_dusk:   [wBattlefield, { dusk: true }],
+  alps_pass:     [wAlpsPass, {}],
+  alps_dusk:     [wAlpsPass, { dusk: true }],
+  village_goats: [wVillage, {}],
+  village_night: [wVillage, { night: true }],
+  canyon_dusk:   [wCanyon, { dusk: true }],
+  canyon_day:    [wCanyon, {}],
 };
 
 export function buildWorlds() {

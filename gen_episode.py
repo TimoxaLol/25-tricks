@@ -90,6 +90,158 @@ def prop_for(text):
         if re.search(rx, t): return prop, side
     return None, 'R'
 
+# ---- v2: per-episode location cycles + keyword overrides ----
+SETS = {
+ 1: ['camp_sand', 'fridge_room', 'tent_war', 'bakery_roman', 'camp_dusk'],
+ 2: ['village_goats', 'steppe_dusk', 'tent_war', 'camp_dusk', 'village_night'],
+ 3: ['hall_council', 'gold_town', 'palace_persia', 'market_bazaar', 'tent_blue'],
+ 4: ['town_europe', 'interior_shop', 'seaside', 'deck_day', 'depot_1940'],
+ 5: ['paris', 'hall_council', 'press_print', 'interior_study', 'market_bazaar'],
+ 6: ['interior_study', 'tent_war', 'hall_council', 'press_print', 'camp_dusk'],
+ 7: ['steppe_day', 'town_europe', 'interior_study', 'press_news', 'market_bazaar'],
+ 8: ['battle_day', 'camp_dusk', 'tent_war', 'canyon_day', 'alps_pass'],
+ 9: ['hall_bank', 'press_print', 'market_bazaar', 'interior_shop', 'gold_town'],
+ 10: ['gold_town', 'canyon_dusk', 'hall_bank', 'press_news', 'steppe_day'],
+ 11: ['citygate_china', 'hall_council', 'interior_study', 'battle_day', 'canyon_dusk'],
+ 12: ['depot_1940', 'battle_day', 'press_news', 'press_radio', 'steppe_day'],
+ 13: ['dig_piltdown', 'interior_lab', 'hall_museum', 'press_print', 'church_village'],
+ 14: ['cave_pirates', 'deck_flag', 'cove_night', 'deck_day', 'market_bazaar'],
+ 15: ['battle_dusk', 'bakery_roman', 'tent_war', 'church_village', 'canyon_dusk'],
+ 16: ['steppe_day', 'tent_blue', 'battle_day', 'canyon_dusk', 'palace_persia'],
+ 17: ['press_radio', 'cave_day', 'press_news', 'town_europe', 'interior_study'],
+ 18: ['deck_day', 'cove_day', 'roman_camp', 'battle_day', 'palace_persia'],
+ 19: ['citygate_egypt', 'battle_day', 'egypt_temple', 'battle_dusk', 'hall_museum'],
+ 20: ['steppe_day', 'battle_dusk', 'canyon_day', 'camp_dusk', 'battle_day'],
+ 21: ['battle_day', 'roman_camp', 'tent_war', 'battle_dusk', 'camp_dusk'],
+ 22: ['citygate_egypt', 'egypt_temple', 'battle_day', 'market_bazaar', 'hall_museum'],
+ 23: ['alps_pass', 'alps_dusk', 'snow_alps', 'canyon_day', 'battle_day'],
+ 24: ['citygate_china', 'river_night', 'cove_night', 'press_print', 'canyon_dusk'],
+ 25: ['deck_flag', 'cave_pirates', 'cove_night', 'deck_day', 'market_bazaar'],
+}
+SET_RULES = {
+ 1: [(r'холодильник|сахар|банкет|ложк', 'fridge_room'), (r'песок|рис|мешк|зерн', 'camp_sand')],
+ 2: [(r'факел|огон|свет', 'village_night'), (r'коз|стадо', 'village_goats')],
+ 3: [(r'кольц|драгоцен|украшен', 'gold_town'), (r'расписк|долг|подпис', 'hall_council')],
+ 4: [(r'сапог|башмак|обув|шил', 'interior_shop'), (r'капитан|команд|корабл|флот', 'deck_day')],
+ 5: [(r'эйфелев|башн|париж', 'paris'), (r'бумаг|документ|дважды|продал', 'press_print')],
+ 6: [(r'списк|список|фальш|план', 'interior_study'), (r'сундук|деньг|касс|украл', 'press_print')],
+ 7: [(r'сумк|карт|дорог', 'steppe_day'), (r'пуст|страниц|ничего|остал', 'press_news')],
+ 8: [(r'слон|чучел|солом', 'battle_day'), (r'бивн|клык', 'canyon_day')],
+ 9: [(r'машин|станок|печата', 'hall_bank'), (r'акци|банкнот|деньг', 'press_print')],
+ 10: [(r'город|золот|богат', 'gold_town'), (r'пуст|остал|руин', 'canyon_dusk')],
+ 11: [(r'ворота|цитр|музык|инструмент', 'citygate_china'), (r'армия|солдат|войск', 'battle_day')],
+ 12: [(r'танк|надувн|резинов', 'depot_1940'), (r'радио|эфир|передач', 'press_radio')],
+ 13: [(r'череп|челюст|кост|находк', 'dig_piltdown'), (r'химик|реактив|колб|смесь', 'interior_lab')],
+ 14: [(r'флаг|пират|торгов', 'cave_pirates'), (r'корабл|борт|палуб', 'deck_flag')],
+ 15: [(r'хлеб|буханк|пекар', 'bakery_roman'), (r'осад|город|стен', 'battle_dusk')],
+ 16: [(r'подар|дар|мышь|птиц|лягушк', 'tent_blue'), (r'стрел|лук|войн', 'steppe_day')],
+ 17: [(r'голов|татуир|волос|бритв', 'press_radio'), (r'письм|сообщ|послан|корабл', 'press_news')],
+ 18: [(r'пират|флот|корабл|выкуп', 'cove_day'), (r'цезарь|венок|слав|рим', 'roman_camp')],
+ 19: [(r'кошк|кот|святын', 'egypt_temple'), (r'стрел|лук|выстрел', 'battle_day')],
+ 20: [(r'всадник|конь|скак|разверн|назад', 'steppe_day'), (r'строй|римлян|погон|бежал', 'battle_dusk')],
+ 21: [(r'кольц|фланг|сомкну|центр', 'battle_day'), (r'щит|плен|поле', 'roman_camp')],
+ 22: [(r'корзин|спрят|солдат', 'citygate_egypt'), (r'ворота|ночью|открыл|вышли', 'egypt_temple')],
+ 23: [(r'уксус|костёр|огон|камен|скал|треск', 'alps_pass'), (r'альп|переход|осып', 'alps_dusk')],
+ 24: [(r'лодк|чучел|подплыл|вернул|стрел', 'river_night'), (r'туман|враг|лагер', 'cove_night')],
+ 25: [(r'флаг|бел|сдач|помощ', 'deck_flag'), (r'крючь|абордаж|борт', 'cave_pirates'), (r'букет|грабител|цвет|дверь', 'deck_day')],
+}
+
+# ---- v2: story-stage acts per episode + keyword overrides ----
+ACTS = {
+ 1: ['e01_sand', 'e01_sugar', 'e01_grain', 'e01_none'],
+ 2: ['e02_goat', 'e02_lights', 'e02_horn'],
+ 3: ['e03_jewels', 'e03_disguise', 'e03_iou'],
+ 4: ['e04_cap', 'e04_cashbox', 'e04_boot'],
+ 5: ['e05_tower', 'e05_papers', 'e05_case'],
+ 6: ['e06_scroll', 'e06_safe', 'e06_quill'],
+ 7: ['e07_satchel', 'e07_map', 'e07_emptypage'],
+ 8: ['e08_straw_eleph', 'e08_tusk', 'e08_strawpile'],
+ 9: ['e09_machine', 'e09_notes'],
+ 10: ['e10_city', 'e10_stocks', 'e10_empty'],
+ 11: ['e11_gate', 'e11_zither', 'e11_army'],
+ 12: ['e12_tank', 'e12_radio', 'e12_soldiers'],
+ 13: ['e13_skull', 'e13_flasks'],
+ 14: ['e14_trade', 'e14_black', 'e14_pizza'],
+ 15: ['e15_bread', 'e15_basket', 'e15_empty'],
+ 16: ['e16_gifts', 'e16_mouse', 'e16_bird', 'e16_frog', 'e16_arrows'],
+ 17: ['e17_head', 'e17_message'],
+ 18: ['e18_talents', 'e18_laurel', 'e18_fleet'],
+ 19: ['e19_cat', 'e19_bow', 'e19_cats_row'],
+ 20: ['e20_horse', 'e20_arrows', 'e20_formation'],
+ 21: ['e21_ring', 'e21_shields'],
+ 22: ['e22_basket', 'e22_row', 'e22_gate'],
+ 23: ['e23_vinegar', 'e23_crack', 'e23_fire'],
+ 24: ['e24_boats', 'e24_rain', 'e24_strawman'],
+ 25: ['e25_white', 'e25_hooks', 'e25_bouquet', 'e25_black'],
+}
+ACT_RULES = {
+ 1: [(r'холодильник|сахар|банкет|ложк', 'e01_sugar'), (r'рис|зерн', 'e01_grain'), (r'песок|мешк', 'e01_sand')],
+ 2: [(r'факел|огон|свет', 'e02_lights'), (r'рог', 'e02_horn'), (r'коз', 'e02_goat')],
+ 3: [(r'переодел|надел|мундир|шляп|назвал', 'e03_disguise'), (r'расписк|долг|подпис|бумаг', 'e03_iou'), (r'кольц|драгоцен|украшен', 'e03_jewels')],
+ 4: [(r'касс|деньг|монет|заплат', 'e04_cashbox'), (r'сапог|обув|шил', 'e04_boot'), (r'капитан|мундир|шляп', 'e04_cap')],
+ 5: [(r'бумаг|документ|дважды|продал|контракт', 'e05_papers'), (r'чемодан|уехал|бежал', 'e05_case'), (r'башн|эйфелев', 'e05_tower')],
+ 6: [(r'сундук|сейф|деньг|украл|касс', 'e06_safe'), (r'подпис|письм|росчерк', 'e06_quill'), (r'списк|список|фальш|план', 'e06_scroll')],
+ 7: [(r'сумк|потерял|украл', 'e07_satchel'), (r'карт|дорог|указател', 'e07_map'), (r'пуст|страниц|ничего|остал', 'e07_emptypage')],
+ 8: [(r'слон|чучел|верблюд|солом', 'e08_straw_eleph'), (r'бивн|клык', 'e08_tusk'), (r'игл|шить|мастер', 'e08_strawpile')],
+ 9: [(r'машин|станок|печата|штамп', 'e09_machine'), (r'акци|бумаг|банкнот|деньг', 'e09_notes')],
+ 10: [(r'акци|бумаг|инвестор|богат', 'e10_stocks'), (r'пуст|ничего|остал|руин|зыбк', 'e10_empty'), (r'город|золот', 'e10_city')],
+ 11: [(r'ворота|город|пуст', 'e11_gate'), (r'музык|играл|инструмент|цитр', 'e11_zither'), (r'армия|солдат|войск', 'e11_army')],
+ 12: [(r'танк|надувн|резинов', 'e12_tank'), (r'радио|передач|эфир|голос', 'e12_radio'), (r'солдат|армия|союзник', 'e12_soldiers')],
+ 13: [(r'череп|челюст|кост|находк|обезьян', 'e13_skull'), (r'химик|реактив|колб|смесь|фляг', 'e13_flasks')],
+ 14: [(r'черн|череп|пират', 'e14_black'), (r'пицц|грабител|вор|маск', 'e14_pizza'), (r'торгов|флаг', 'e14_trade')],
+ 15: [(r'хлеб|буханк', 'e15_bread'), (r'корзин|припас|еда|съест', 'e15_basket'), (r'пуст|голод|кончил|остал', 'e15_empty')],
+ 16: [(r'мышь', 'e16_mouse'), (r'птиц', 'e16_bird'), (r'лягушк', 'e16_frog'), (r'стрел|лук', 'e16_arrows'), (r'подар|дар', 'e16_gifts')],
+ 17: [(r'голов|татуир|волос|бритв', 'e17_head'), (r'письм|сообщ|послан|бежал|корабл', 'e17_message')],
+ 18: [(r'талант|выкуп|золот|деньг', 'e18_talents'), (r'венок|слав|цезарь|рим', 'e18_laurel'), (r'флот|корабл|пират', 'e18_fleet')],
+ 19: [(r'кошк|кот|святын', 'e19_cat'), (r'стрел|лук|выстрел|оруж', 'e19_bow'), (r'ряд|первых|поле|вперёд|выставил', 'e19_cats_row')],
+ 20: [(r'всадник|конь|скак|разверн|назад', 'e20_horse'), (r'стрел|осыпа|выстрел', 'e20_arrows'), (r'строй|римлян|погон|бежал', 'e20_formation')],
+ 21: [(r'кольц|фланг|сомкну|центр', 'e21_ring'), (r'щит|римлян|поле|плен', 'e21_shields')],
+ 22: [(r'корзин|солдат|спрят', 'e22_basket'), (r'подарк|мир|внесли', 'e22_row'), (r'ворота|ночью|открыл|вышли', 'e22_gate')],
+ 23: [(r'уксус', 'e23_vinegar'), (r'треск|раскол|скал|камен|осып', 'e23_crack'), (r'костёр|огон|горел|пламя', 'e23_fire')],
+ 24: [(r'лодк|плот|подплыл|вернул', 'e24_boats'), (r'стрел|выпустил|враг|залп|туман', 'e24_rain'), (r'солом|чучел', 'e24_strawman')],
+ 25: [(r'бел|сдач|помощ', 'e25_white'), (r'крючь|абордаж|борт', 'e25_hooks'), (r'букет|грабител|цвет|дверь', 'e25_bouquet'), (r'черн|приманк|поднял', 'e25_black')],
+}
+
+def pick_scene(ep, idx, low, state):
+    prev = state.get('lastSet')
+    for rx, sid in SET_RULES.get(ep, []):
+        if re.search(rx, low) and sid != prev: return sid
+    cyc = SETS[ep]; n = len(cyc)
+    for k in range(n):
+        sid = cyc[(idx + k) % n]
+        if sid != prev: return sid
+    return cyc[idx % n]
+
+def pick_act(ep, idx, low, state):
+    prev = state.get('lastAct')
+    for rx, aid in ACT_RULES.get(ep, []):
+        if re.search(rx, low) and aid != prev: return aid
+    cyc = ACTS[ep]; n = len(cyc)
+    for k in range(n):
+        aid = cyc[(idx + k) % n]
+        if aid != prev: return aid
+    return cyc[idx % n]
+
+# v2 camera presets: one static framing per plan + slow continuous dolly, varied angles
+def choose_cam(layout, idx, s):
+    if layout == 'solo':
+        k = idx % 4
+        if k == 0:
+            return dict(cam=[round(s * 0.08, 3), 1.48, 2.72], camTo=[round(s * 0.03, 3), 1.46, 2.60], look=[0.0, 1.30, -2.15], fov=48, stage=[0, 2.08, -4.0])
+        if k == 1:
+            return dict(cam=[round(s * 0.78, 3), 1.52, 2.96], camTo=[round(s * 0.66, 3), 1.50, 2.84], look=[round(-s * 0.15, 3), 1.30, -2.14], fov=49, stage=[0, 2.08, -4.0])
+        if k == 2:
+            return dict(cam=[0.0, 1.62, 3.22], camTo=[0.0, 1.58, 3.10], look=[0.0, 1.33, -2.18], fov=50, stage=[0, 2.26, -4.0])
+        return dict(cam=[round(s * 0.52, 3), 1.38, 2.86], camTo=[round(s * 0.44, 3), 1.37, 2.74], look=[round(-s * 0.10, 3), 1.34, -2.15], fov=49, stage=[0, 2.02, -4.0])
+    k = idx % 4
+    if k == 0:
+        return dict(cam=[round(s * 0.10, 3), 1.50, 3.16], camTo=[round(s * 0.04, 3), 1.48, 3.03], look=[0.0, 1.29, -2.16], fov=50, stage=[0, 2.12, -4.0])
+    if k == 1:
+        return dict(cam=[0.0, 1.66, 4.08], camTo=[0.0, 1.63, 3.95], look=[0.0, 1.35, -2.20], fov=53, stage=[0, 2.56, -4.0])
+    if k == 2:
+        return dict(cam=[round(s * 0.86, 3), 1.54, 3.06], camTo=[round(s * 0.74, 3), 1.52, 2.94], look=[round(-s * 0.15, 3), 1.30, -2.12], fov=50, stage=[0, 2.12, -4.0])
+    return dict(cam=[round(s * 0.05, 3), 1.84, 3.42], camTo=[round(s * 0.02, 3), 1.78, 3.30], look=[0.0, 1.24, -2.18], fov=52, stage=[0, 2.20, -4.0])
+
 def cast_entry(who, x, scale, pose, expr, look, t0, t1, poseKeys, exprKeys, prop=None, side='R'):
     e = dict(who=who, pos=[round(x, 3), 0, -2.2], scale=scale, pose=pose, expr=expr, look=look,
              poseKeys=[[round(t, 3), p] for t, p in poseKeys], exprKeys=[[round(t, 3), p] for t, p in exprKeys],
@@ -158,18 +310,12 @@ def make_plan(ep, meta, clause, idx, plan_t0, plan_t1, words, state):
                 partner = meta['partner']
                 if re.search(r'царица|королева|женщин|она\b', lw) and not re.search(r'он\b', lw): pass
                 layout = 'duo'; who = [meta['hero'], partner]; lead = 0
-    # ---- camera ----
+    # ---- scene + story act + camera (v2) ----
     sideSign = -1 if idx % 2 == 0 else 1
-    if layout == 'solo':
-        cam = [round(sideSign * 0.14, 3), 1.50, 2.78]; look = [round(sideSign * 0.03, 3), 1.29, -2.12]; camTo = [round(sideSign * 0.04, 3), 1.48, 2.66]; fov = 46
-    elif layout == 'duo':
-        cam = [round(sideSign * 0.12, 3), 1.50, 3.16]; look = [0.0, 1.29, -2.16]; camTo = [round(sideSign * 0.05, 3), 1.48, 3.02]; fov = 50
-    else:
-        cam = [round(sideSign * 0.10, 3), 1.52, 3.46]; look = [0.0, 1.28, -2.16]; camTo = [round(sideSign * 0.04, 3), 1.50, 3.32]; fov = 52
-    # small dramatic tilt on some plans (continuous dolly only, one framing per plan)
-    if idx % 5 == 3 and layout != 'trio': cam = [cam[0], 1.38, cam[2]]; look = [look[0], 1.40, -2.14]; camTo = [camTo[0], 1.37, camTo[2]]; lookTo = [look[0], 1.40, -2.14]
-    elif idx % 5 == 4 and layout != 'trio': cam = [cam[0], 1.68, cam[2]]; look = [look[0], 1.22, -2.14]; camTo = [camTo[0], 1.62, camTo[2]]; lookTo = [look[0], 1.22, -2.14]
-    else: lookTo = look
+    sid = pick_scene(ep, idx, low, state); state['lastSet'] = sid
+    aid = pick_act(ep, idx, low, state); state['lastAct'] = aid
+    cc = choose_cam(layout, idx, sideSign)
+    cam = cc['cam']; camTo = cc['camTo']; look = cc['look']; lookTo = look; fov = cc['fov']; stagePos = cc['stage']
     # ---- acting ----
     base_tone = meta['tone']
     if clause['whisper']: base_tone = 'wary'
@@ -189,11 +335,11 @@ def make_plan(ep, meta, clause, idx, plan_t0, plan_t1, words, state):
     if re.search(r'обрадовал', low): hero_tone = 'grin'
     pose_cycle = ['chest', 'side', 'open', 'hang', 'pocket', 'shrug', 'hold', 'lean', 'holdR', 'give', 'palm', 'table']
     cast_out = []
-    actor_x = {'solo': [sideSign * -0.08], 'duo': [-0.60, 0.60], 'trio': [-0.92, 0.0, 0.92]}[layout]
+    actor_x = {'solo': [[-0.14], [0.12], [-0.06], [0.08]][idx % 4], 'duo': [-0.60, 0.60], 'trio': [-0.92, 0.0, 0.92]}[layout]
     actor_sc = {'solo': [1.12], 'duo': [1.0, 1.0], 'trio': [0.82, 0.86, 0.82]}[layout]
     if layout == 'duo':
         if is_speech: actor_x = [-0.5, 0.62] if kind == 'hero' else [(-0.5 if idx % 2 == 0 else 0.52), (0.62 if idx % 2 == 0 else -0.56)]
-        else: actor_x = [-0.58, 0.6]
+        else: actor_x = [[-0.58, 0.6], [-0.66, 0.52], [-0.52, 0.66], [-0.62, 0.56]][idx % 4]
     for ai, w in enumerate(who):
         is_speaker = is_speech and ai == 0
         # base pose from clause keywords (lead actor only; others echo)
@@ -254,12 +400,12 @@ def make_plan(ep, meta, clause, idx, plan_t0, plan_t1, words, state):
         pr, ps = prop, side
         if ai > 0: pr = None
         cast_out.append(cast_entry(w, actor_x[ai], actor_sc[ai], pkeys[0][1], ekeys[0][1], alook, t0, t1, pkeys, ekeys, pr, ps))
-    plan = dict(id=f"p{idx+1:02d}", t0=round(t0, 3), t1=round(t1, 3), set=meta['set'], fov=fov, cam=cam, look=look, camTo=camTo, lookTo=lookTo,
+    plan = dict(id=f"p{idx+1:02d}", t0=round(t0, 3), t1=round(t1, 3), set=sid, acts=[aid], stagePos=stagePos, fov=fov, cam=cam, look=look, camTo=camTo, lookTo=lookTo,
                 cast=cast_out)
     assert len(cam) == 3 and len(look) == 3 and len(camTo) == 3 and len(lookTo) == 3, (idx, cam, look, camTo, lookTo)
-    if meta['set'] in ('deck_day', 'deck_flag'):
+    if sid in ('deck_day', 'deck_flag'):
         # flag state follows the narration
-        if meta['set'] == 'deck_flag': plan['flag'] = 'white'
+        if sid == 'deck_flag': plan['flag'] = 'white'
         else:
             if re.search(r'чёрн|череп|флаг менялся|флаг падал|поднимался чёрный', low): state['flag'] = 'black'
             plan['flag'] = state.get('flag', 'trade')

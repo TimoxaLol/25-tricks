@@ -5,6 +5,7 @@
 import * as THREE from './lib/three.module.js';
 import { cvs, rng, clamp, smooth, lerp, FONT } from './base.js';
 import { buildWorlds } from './worlds.js';
+import { buildStage } from './stage.js';
 import { drawCast, POSE, EXPR } from './cast.js';
 import { talkShape } from './lipsync.js';
 import { CAPS } from './captions.js';
@@ -35,6 +36,8 @@ const camera = new THREE.PerspectiveCamera(50, W / H, 0.05, 300);
 
 const worlds = buildWorlds();
 for (const w of Object.values(worlds)) if (!w.group.parent) scene.add(w.group);
+const stage = buildStage();
+scene.add(stage.root);
 function showOnly(name) {
   const target = worlds[name] && worlds[name].group;
   for (const w of Object.values(worlds)) w.group.visible = (w.group === target);
@@ -259,6 +262,8 @@ function drawFrame(f, skipRender = false) {
   camera.fov = s.fov; camera.updateProjectionMatrix();
   showOnly(s.set);
   updateWorld(s, sec);
+  stage.show(s.acts || [], s.stagePos);
+  stage.update(sec, s);
   placeActors(s, sec, frameNo, camera.position);
   if (!skipRender) {
     renderer.setRenderTarget(null); renderer.clear(true, true, true);
@@ -274,7 +279,7 @@ function drawFrame(f, skipRender = false) {
 window.renderFrame = async function (f) { return drawFrame(f); };
 window.TOTAL_FRAMES = TOTAL;
 window.__AUDIT__ = (f) => { const s = rig.shotFor(f); AUDIT_FAST = true; try { drawFrame(f, true); } finally { AUDIT_FAST = false; } return { shot: s.set, plan: s.id, frame: f, sec: f / FPS, issues: audit(s, f / FPS, f) }; };
-window.__DBG__ = { scene, renderer, camera, worlds, SHOTS, rig, CAPS, WORDS, FPS, TOTAL, CAP_SIZE, CAP_STROKE, TOTAL_FRAMES, TALK_LINES,
+window.__DBG__ = { scene, renderer, camera, worlds, stage, SHOTS, rig, CAPS, WORDS, FPS, TOTAL, CAP_SIZE, CAP_STROKE, TOTAL_FRAMES, TALK_LINES,
   capsFit: () => { outG.font = CAP_FONT; return CAPS.map(c => { const maxW = W * 0.9, toks = c.text.split(' '); const lines = [[]]; for (const t of toks) { const l = lines[lines.length - 1], tr = l.concat(t); if (l.length && outG.measureText(tr.join(' ')).width > maxW) lines.push([t]); else lines[lines.length - 1] = tr; } const w = Math.max(...lines.map(l => outG.measureText(l.join(' ')).width)); return { text: c.text, lines: lines.length, fit: Math.min(1, maxW / w) }; }); },
   captionAt: (f) => { const c = findCaption(f); return c ? c.text : null; },
   fontLoaded: () => document.fonts.check(`900 ${CAP_SIZE}px Montserrat`, 'Полководец выдал песок за рис и враг отказался от преследования'),
