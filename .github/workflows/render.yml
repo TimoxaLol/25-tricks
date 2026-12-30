@@ -1,0 +1,224 @@
+name: tricks25 — prepare -> QA (25 eps) -> render (100 chunks) -> assemble (25) -> release
+
+# 25 separate 35-75 s stories (1080x1920 @ 60 fps, 10-40 MB each):
+#   prepare : faster-whisper ASR of the uploaded 19-min voice-over -> align 25 texts -> slice/boost
+#             voice, word timings, storyboard/captions/SFX, mix (voice + SFX, no music), pipeline cfgs
+#   qa      : per-episode font/caption/geometry/pixel checks + preview JPEGs (mode=qa only)
+#   render  : 25 eps x 4 chunks = 100 parallel jobs (SwiftShader WebGL frames + 2-pass x264 chunk encode)
+#   assemble: per-episode concat copy + mux + final QA (frames/black/freeze/loudness/size 10-40 MB)
+#   publish : GitHub release "v1" with all 25 MP4 files
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'full = prepare -> render -> assemble -> publish; qa = prepare -> QA previews only; render = prepare -> render -> assemble -> publish'
+        required: true
+        default: 'full'
+        type: choice
+        options: [full, qa, render]
+
+concurrency:
+  group: tricks25-${{ github.ref }}-${{ inputs.mode }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          browser: 'false'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install ASR deps (faster-whisper)
+        run: |
+          python3 -m pip install --upgrade pip -q
+          python3 -m pip install -q faster-whisper numpy
+          python3 -c "import faster_whisper, ctranslate2; print('faster-whisper ok', faster_whisper.__version__, 'ct2', ctranslate2.__version__)"
+      - name: Restore ASR words + whisper model cache
+        id: asr-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            out/asr_words.json
+            whisper_models
+          key: asr-small-v1-${{ hashFiles('voice_src/full.wav') }}
+      - name: Prepare all 25 episodes (ASR, align, slice, boost, storyboard, mix, cfgs)
+        env:
+          FULL_WAV: voice_src/full.wav
+          ASR_JSON: out/asr_words.json
+          WHISPER_CACHE: ${{ github.workspace }}/whisper_models
+          ASR_MODEL: small
+        run: python3 scripts/prepare_all.py --reuse-asr
+      - name: Validate generated episodes against engine registries
+        run: |
+          node scripts/keys.mjs > /tmp/keys.json
+          node scripts/validate_eps.mjs /tmp/keys.json
+          cat out/manifest.json | head -c 1500
+      - uses: actions/upload-artifact@v4
+        with:
+          name: episode-data
+          path: |
+            web/episodes
+            audio
+            pipeline
+            out/manifest.json
+            out/ep*_gen.json
+            voice/ep*/meta.json
+            voice/ep*/words_refined.json
+            voice/ep*/sfx.json
+          retention-days: 3
+          include-hidden-files: false
+
+  qa:
+    needs: prepare
+    if: needs.prepare.result == 'success' && inputs.mode == 'qa'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        ep: ['01','02','03','04','05','06','07','08','09','10','11','12','13','14','15','16','17','18','19','20','21','22','23','24','25']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: episode-data
+          path: .
+      - name: Activate episode ${{ matrix.ep }}
+        run: |
+          cp web/episodes/ep${{ matrix.ep }}/*.js web/
+          ls -la web/shots.js web/captions.js web/words.js pipeline/ep${{ matrix.ep }}.cfg
+      - name: Caption font check (Montserrat Black 900, all captions fit)
+        run: node capqa.mjs
+      - name: Word-synced caption logic check
+        run: node caption_qa.mjs pipeline/ep${{ matrix.ep }}.cfg
+      - name: Full timeline geometry / camera audit
+        continue-on-error: true
+        run: node audit_full.mjs
+      - name: Preview frames + luminance / caption pixel checks
+        continue-on-error: true
+        env:
+          PREVIEW_N: '12'
+        run: node preview.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preview-ep${{ matrix.ep }}
+          path: preview
+          retention-days: 3
+          if-no-files-found: ignore
+
+  render:
+    needs: prepare
+    if: needs.prepare.result == 'success' && inputs.mode != 'qa'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        ep: ['01','02','03','04','05','06','07','08','09','10','11','12','13','14','15','16','17','18','19','20','21','22','23','24','25']
+        chunk: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: episode-data
+          path: .
+      - name: Activate episode ${{ matrix.ep }} and plan chunk ${{ matrix.chunk }} / 4
+        id: plan
+        run: |
+          cp web/episodes/ep${{ matrix.ep }}/*.js web/
+          read START END < <(bin/pipeline plan ${{ matrix.chunk }} 4 pipeline/ep${{ matrix.ep }}.cfg)
+          echo "start=$START" >> "$GITHUB_OUTPUT"
+          echo "end=$END" >> "$GITHUB_OUTPUT"
+          echo "ep${{ matrix.ep }} chunk ${{ matrix.chunk }}: frames [$START, $END) = $((END - START)) frames of $(grep total_frames pipeline/ep${{ matrix.ep }}.cfg)"
+      - name: Render frames + encode chunk (2-pass x264 slow at final bitrate)
+        run: |
+          C=$(printf 'c%02d' ${{ matrix.chunk }})
+          echo "CHUNK_NAME=$C" >> "$GITHUB_ENV"
+          node render.mjs ${{ steps.plan.outputs.start }} ${{ steps.plan.outputs.end }} frames "$C.timing"
+          bin/pipeline encode frames pipeline/ep${{ matrix.ep }}.cfg "$C.mp4" $(( ${{ steps.plan.outputs.end }} - ${{ steps.plan.outputs.start }} ))
+          ls -la "$C.mp4"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ep${{ matrix.ep }}-c${{ matrix.chunk }}
+          path: |
+            c*.mp4
+            c*.timing
+          retention-days: 3
+          if-no-files-found: error
+
+  assemble:
+    needs: render
+    if: needs.render.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        ep: ['01','02','03','04','05','06','07','08','09','10','11','12','13','14','15','16','17','18','19','20','21','22','23','24','25']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          browser: 'false'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ep${{ matrix.ep }}-c*
+          path: chunks
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: episode-data
+          path: .
+      - name: Assemble ep${{ matrix.ep }} (concat chunks, mux voice+SFX, size/frame check)
+        run: |
+          ls -la chunks
+          bin/pipeline assemble chunks pipeline/ep${{ matrix.ep }}.cfg ep${{ matrix.ep }}.mp4
+          ls -la ep${{ matrix.ep }}.mp4
+      - name: Final QA (ffprobe, black/freeze detect, loudness, contact sheet, 10-40 MB)
+        run: bin/pipeline finalqa ep${{ matrix.ep }}.mp4 pipeline/ep${{ matrix.ep }}.cfg checks
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ep${{ matrix.ep }}-final
+          path: |
+            ep${{ matrix.ep }}.mp4
+            checks/final_contact_sheet.png
+          retention-days: 3
+          if-no-files-found: error
+
+  publish:
+    needs: assemble
+    if: needs.assemble.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ep*-final
+          path: finals
+          merge-multiple: true
+      - name: Verify all 25 finals and publish release v1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la finals | head -60
+          N=$(ls finals/ep*.mp4 | wc -l)
+          echo "finals: $N"
+          test "$N" -eq 25
+          gh release view v1 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create v1 -R "$GITHUB_REPOSITORY" --title "25 историй — 2D-диорамы (1080×1920, 60 fps)" --notes "25 отдельных роликов: голос + SFX, субтитры Montserrat Black, рендер 1080×1920 60 fps, H.264 High, каждый файл 10–40 МБ."
+          gh release upload v1 -R "$GITHUB_REPOSITORY" finals/ep*.mp4 --clobber
+          echo "published 25 files to release v1"

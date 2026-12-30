@@ -1,0 +1,30 @@
+# Per-episode staging metadata for the 25-story batch.
+# set: world id in web/worlds.js; amb: quiet ambience bed(sfx name); hero/partner/crowd/foe/folk: cast keys
+# quote: [speaker, other] for crowd lines ("... смеялись: «...»"); tone: default hero expression.
+META = {
+ 1:  dict(set='camp_sand', amb='wind', hero='general', partner='soldier', crowd=['soldier', 'soldier2'], foe=['soldier2', 'soldierD'], folk=['soldier', 'soldier2'], quote=['soldier', 'soldier2'], tone='smirk', heroName='полководец'),
+ 2:  dict(set='camp_night', amb='wind', hero='general2', partner='peasant', crowd=['peasant', 'peasant2'], foe=['soldierD', 'soldier2'], folk=['peasant', 'peasant2'], quote=['peasant', 'peasant2'], tone='proud', heroName='полководец'),
+ 3:  dict(set='seaside', amb='wind', hero='percy', partner='daughter', crowd=['resident1', 'resident2'], foe=['constable', 'doubter'], folk=['landlady', 'daughter'], quote=['resident1', 'resident2'], tone='smirk', heroName='жених'),
+ 4:  dict(set='town_europe', amb='hum', hero='artisan', partner='mayor', crowd=['townsman', 'townsw'], foe=['soldier', 'soldier2'], folk=['soldier', 'soldier2'], quote=['townsman', 'townsw'], tone='determined', heroName='сапожник'),
+ 5:  dict(set='paris', amb='wind', hero='business', partner='business2', crowd=['business2', 'investor'], foe=['investor', 'business2'], folk=['investor', 'business2'], quote=['business2', 'investor'], tone='smirk', heroName='делец'),
+ 6:  dict(set='field_palisade', amb='wind', hero='washington', partner='officer', crowd=['officer', 'officer2'], foe=['spy', 'soldierD'], folk=['soldier', 'soldier2'], quote=['officer', 'officer2'], tone='determined', heroName='Вашингтон'),
+ 7:  dict(set='camp_dusk', amb='wind', hero='officer', partner='soldier', crowd=['soldier', 'officer2'], foe=['soldierD', 'officer2'], folk=['soldier', 'soldier2'], quote=['soldier', 'officer2'], tone='smirk', heroName='офицер'),
+ 8:  dict(set='steppe_day', amb='wind', hero='queen', partner='worker', crowd=['officer', 'officer2'], foe=['king', 'soldierD'], folk=['worker', 'peasant'], quote=['officer', 'officer2'], tone='proud', heroName='царица'),
+ 9:  dict(set='interior_shop', amb='hum', hero='business', partner='investor', crowd=['business2', 'investor'], foe=['investor', 'townsman'], folk=['investor', 'business2'], quote=['business2', 'investor'], tone='smirk', heroName='продавец'),
+ 10: dict(set='gold_town', amb='wind', hero='business2', partner='investor', crowd=['journalist', 'investor'], foe=['investor', 'townsman'], folk=['investor', 'townsman'], quote=['journalist', 'investor'], tone='smirk', heroName='делец'),
+ 11: dict(set='citygate_china', amb='wind', hero='zhuge', partner='officer', crowd=['officer', 'officer2'], foe=['general2', 'soldierD'], folk=['soldier', 'soldier2'], quote=['officer', 'officer2'], tone='determined', heroName='полководец'),
+ 12: dict(set='london', amb='wind', hero='officer2', partner='worker', crowd=['officer', 'business'], foe=['soldierN', 'soldierD'], folk=['worker', 'officer'], quote=['officer', 'business'], tone='smirk', heroName='командир'),
+ 13: dict(set='interior_lab', amb='hum', hero='scholar', partner='scholar2', crowd=['scholar2', 'journalist'], foe=['journalist', 'investor'], folk=['scholar', 'scholar2'], quote=['scholar2', 'journalist'], tone='smirk', heroName='археолог'),
+ 14: dict(set='deck_day', amb='wind', hero='pirate', partner='pirate2', crowd=['captain', 'sailor'], foe=['pirate2', 'sailor2'], folk=['sailor', 'sailor2'], quote=['captain', 'sailor'], tone='smirk', heroName='пират'),
+ 15: dict(set='roman_camp', amb='wind', hero='romangen', partner='roman', crowd=['roman', 'soldier2'], foe=['gaul', 'gaul'], folk=['roman', 'roman'], quote=['roman', 'soldier2'], tone='determined', heroName='римлянин'),
+ 16: dict(set='palace_persia', amb='hall', hero='king', partner='persian', crowd=['persian', 'officer2'], foe=['scythian', 'scythian'], folk=['scythian', 'scythian'], quote=['persian', 'officer2'], tone='doubt', heroName='царь'),
+ 17: dict(set='cove_night', amb='wind', hero='worker', partner='merchant', crowd=['townsman', 'merchant'], foe=['sailor', 'sailor2'], folk=['sailor', 'sailor2'], quote=['townsman', 'merchant'], tone='wary', heroName='раб'),
+ 18: dict(set='cove_day', amb='wind', hero='romangen', partner='pirate', crowd=['pirate', 'pirate2'], foe=['pirate', 'pirate2'], folk=['pirate', 'pirate2'], quote=['pirate', 'pirate2'], tone='proud', heroName='Цезарь'),
+ 19: dict(set='egypt_temple', amb='hall', hero='persian', partner='soldierD', crowd=['egyptgen', 'egyptw'], foe=['egyptgen', 'egyptw'], folk=['persian', 'soldierD'], quote=['egyptgen', 'egyptw'], tone='smirk', heroName='перс'),
+ 20: dict(set='steppe_dusk', amb='wind', hero='parthian', partner='parthian', crowd=['roman', 'romangen'], foe=['roman', 'roman'], folk=['parthian', 'parthian'], quote=['roman', 'romangen'], tone='smirk', heroName='парфянин'),
+ 21: dict(set='field_army', amb='wind', hero='hannibal', partner='gaul', crowd=['roman', 'romangen'], foe=['roman', 'romangen'], folk=['soldierD', 'soldier'], quote=['roman', 'romangen'], tone='determined', heroName='Ганнибал'),
+ 22: dict(set='citygate_egypt', amb='wind', hero='egyptgen', partner='pharaoh', crowd=['townsman', 'townsw'], foe=['townsman', 'townsw'], folk=['soldier', 'soldier2'], quote=['townsman', 'townsw'], tone='smirk', heroName='полководец'),
+ 23: dict(set='snow_alps', amb='wind', hero='hannibal', partner='soldier', crowd=['soldier', 'soldier2'], foe=['roman', 'romangen'], folk=['soldier', 'soldier2'], quote=['soldier', 'soldier2'], tone='determined', heroName='Ганнибал'),
+ 24: dict(set='river_night', amb='wind', hero='zhuge', partner='sailor', crowd=['soldier', 'soldier2'], foe=['soldierD', 'soldierD'], folk=['sailor', 'sailor2'], quote=['soldier', 'soldier2'], tone='smirk', heroName='Чжугэ Лян'),
+ 25: dict(set='deck_flag', amb='wind', hero='pirate', partner='pirate2', crowd=['captain', 'sailor'], foe=['captain', 'sailor'], folk=['pirate', 'pirate2'], quote=['captain', 'sailor'], tone='smirk', heroName='пират'),
+}
