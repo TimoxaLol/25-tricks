@@ -267,7 +267,13 @@ def make_plan(ep, meta, clause, idx, plan_t0, plan_t1, words, state):
 
 def build_captions(all_words, total_frames, clauses_word_flags):
     """Pack words 1..3 per caption (<=18 chars), break at sentence punctuation/quotes."""
-    units = [[i] for i in range(len(all_words))]
+    # a standalone dash never forms its own caption: glue it to the following word
+    units = []; _i = 0
+    while _i < len(all_words):
+        if all_words[_i]['w'] in ('—', '–') and _i + 1 < len(all_words):
+            units.append([_i, _i + 1]); _i += 2
+        else:
+            units.append([_i]); _i += 1
     def utext(u): return ' '.join(all_words[k]['w'] for k in u)
     caps, cur = [], []
     END = re.compile(r'[.!?…:»]$')
