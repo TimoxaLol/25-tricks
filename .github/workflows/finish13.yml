@@ -1,0 +1,88 @@
+name: tricks25 — finish ep13 (assemble from chunks) & publish release v2
+
+# Finishes run ${{ inputs.source_run }}: assemble ep13 from its 4 rendered chunks
+# (the original assemble(13) job hung in composite setup), then gather the other
+# 24 finals already uploaded by that run and publish release v2.
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: 'Run id with episode-data, ep13 chunks and 24 ep*-final artifacts'
+        required: true
+        default: '52845594184'
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: tricks25-finish13
+  cancel-in-progress: false
+
+jobs:
+  finish13:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          browser: 'false'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ep13-c*
+          path: chunks
+          merge-multiple: true
+          run-id: ${{ inputs.source_run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: episode-data
+          path: .
+          run-id: ${{ inputs.source_run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Assemble ep13 (concat chunks, mux voice+SFX, size/frame check)
+        run: |
+          ls -la chunks
+          bin/pipeline assemble chunks pipeline/ep13.cfg ep13.mp4
+          ls -la ep13.mp4
+      - name: Final QA ep13 (ffprobe, black/freeze detect, loudness, contact sheet, 10-40 MB)
+        run: bin/pipeline finalqa ep13.mp4 pipeline/ep13.cfg checks
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ep13-final
+          path: |
+            ep13.mp4
+            checks/final_contact_sheet.png
+          retention-days: 3
+          if-no-files-found: error
+
+  publish:
+    needs: finish13
+    if: needs.finish13.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Download the other 24 finals from the source run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p finals finals_tmp
+          gh run download ${{ inputs.source_run }} -R "$GITHUB_REPOSITORY" -p "ep*-final" -D finals_tmp
+          find finals_tmp -name 'ep*.mp4' -exec cp {} finals/ \;
+          ls -la finals | head -60
+      - uses: actions/download-artifact@v4
+        with:
+          name: ep13-final
+          path: finals
+      - name: Verify all 25 finals and publish release v2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la finals | head -60
+          N=$(ls finals/ep*.mp4 | wc -l)
+          echo "finals: $N"
+          test "$N" -eq 25
+          gh release view v2 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create v2 -R "$GITHUB_REPOSITORY" --title "25 историй v2 — детализированные локации и сюжетные сцены (1080×1920, 60 fps)" --notes "25 отдельных роликов: 48 детализированных локаций, 75 анимированных сюжетных сцен, разные ракурсы; голос + SFX, субтитры Montserrat Black, 1080×1920 60 fps, H.264 High, каждый файл 10–40 МБ."
+          gh release upload v2 -R "$GITHUB_REPOSITORY" finals/ep*.mp4 --clobber
+          echo "published 25 files to release v2"
