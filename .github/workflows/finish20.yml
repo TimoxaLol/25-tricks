@@ -1,0 +1,104 @@
+name: tricks25 — finish ep20 (rename resumed chunk) & publish release v1
+
+# resume.yml rendered ep20 chunk 0 as c0.mp4, while pipeline assemble expects c00.mp4.
+# This job renames it, assembles ep20 from the already rendered chunks, and publishes
+# all 25 finals (24 from the resume run + ep20 from here) to release v1.
+on:
+  workflow_dispatch:
+    inputs:
+      chunks_run:
+        description: 'Run id with original chunk artifacts (ep20-c1..c3, episode-data)'
+        required: true
+        default: '52827086964'
+      c0_run:
+        description: 'Run id with the ep20-c0-resume artifact'
+        required: true
+        default: '52833035428'
+      finals_run:
+        description: 'Run id with the 24 ep*-final artifacts'
+        required: true
+        default: '52833035428'
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: tricks25-finish20
+  cancel-in-progress: false
+
+jobs:
+  ep20:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          browser: 'false'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ep20-c*
+          path: chunks
+          merge-multiple: true
+          run-id: ${{ inputs.chunks_run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: ep20-c0-resume
+          path: chunks
+          merge-multiple: true
+          run-id: ${{ inputs.c0_run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: episode-data
+          path: .
+          run-id: ${{ inputs.chunks_run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Normalize resumed chunk name and assemble ep20
+        run: |
+          mv chunks/c0.mp4 chunks/c00.mp4
+          mv chunks/c0.timing chunks/c00.timing
+          ls -la chunks
+          bin/pipeline assemble chunks pipeline/ep20.cfg ep20.mp4
+          ls -la ep20.mp4
+      - name: Final QA ep20
+        run: bin/pipeline finalqa ep20.mp4 pipeline/ep20.cfg checks
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ep20-final
+          path: |
+            ep20.mp4
+            checks/final_contact_sheet.png
+          retention-days: 3
+          if-no-files-found: error
+
+  publish:
+    needs: ep20
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ep*-final
+          path: finals
+          merge-multiple: true
+          run-id: ${{ inputs.finals_run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: ep20-final
+          path: finals
+          merge-multiple: true
+      - name: Verify all 25 finals and publish release v1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la finals | head -60
+          N=$(ls finals/ep*.mp4 | wc -l)
+          echo "finals: $N"
+          test "$N" -eq 25
+          gh release view v1 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create v1 -R "$GITHUB_REPOSITORY" --title "25 историй — 2D-диорамы (1080×1920, 60 fps)" --notes "25 отдельных роликов: голос + SFX, субтитры Montserrat Black, рендер 1080×1920 60 fps, H.264 High, каждый файл 10–40 МБ."
+          gh release upload v1 -R "$GITHUB_REPOSITORY" finals/ep*.mp4 --clobber
+          echo "published 25 files to release v1"
