@@ -6,7 +6,7 @@ name: tricks25 — prepare -> QA (25 eps) -> render (100 chunks) -> assemble (25
 #   qa      : per-episode font/caption/geometry/pixel checks + preview JPEGs (mode=qa only)
 #   render  : 25 eps x 4 chunks = 100 parallel jobs (SwiftShader WebGL frames + 2-pass x264 chunk encode)
 #   assemble: per-episode concat copy + mux + final QA (frames/black/freeze/loudness/size 10-40 MB)
-#   publish : GitHub release "v1" with all 25 MP4 files
+#   publish : GitHub release "v2" with all 25 MP4 files
 
 on:
   workflow_dispatch:
@@ -219,7 +219,7 @@ jobs:
           pattern: ep*-final
           path: finals
           merge-multiple: true
-      - name: Verify all 25 finals and publish release v1
+      - name: Verify all 25 finals and publish release v2
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -227,6 +227,6 @@ jobs:
           N=$(ls finals/ep*.mp4 | wc -l)
           echo "finals: $N"
           test "$N" -eq 25
-          gh release view v1 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create v1 -R "$GITHUB_REPOSITORY" --title "25 историй — 2D-диорамы (1080×1920, 60 fps)" --notes "25 отдельных роликов: голос + SFX, субтитры Montserrat Black, рендер 1080×1920 60 fps, H.264 High, каждый файл 10–40 МБ."
-          gh release upload v1 -R "$GITHUB_REPOSITORY" finals/ep*.mp4 --clobber
-          echo "published 25 files to release v1"
+          gh release view v2 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create v2 -R "$GITHUB_REPOSITORY" --title "25 историй v2 — детализированные локации и сюжетные сцены (1080×1920, 60 fps)" --notes "25 отдельных роликов: 48 детализированных локаций, 75 анимированных сюжетных сцен, разные ракурсы; голос + SFX, субтитры Montserrat Black, 1080×1920 60 fps, H.264 High, каждый файл 10–40 МБ."
+          gh release upload v2 -R "$GITHUB_REPOSITORY" finals/ep*.mp4 --clobber
+          echo "published 25 files to release v2"
