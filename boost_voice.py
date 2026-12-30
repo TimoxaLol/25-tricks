@@ -105,16 +105,22 @@ def main():
     x = x * envelope_gain(x, sr)
 
     # find linear gain such that the limited result hits TARGET_LUFS
+    CAND = DST + ".cand.wav"
     gain_db = 6.0
     for _ in range(8):
         cand = true_peak_limit(x * (10 ** (gain_db / 20)), sr)
-        write_wav("/tmp/opencode/_cand.wav", cand, sr)
-        i, lra, tp = measure("/tmp/opencode/_cand.wav")
+        write_wav(CAND, cand, sr)
+        i, lra, tp = measure(CAND)
         err = TARGET_LUFS - i
         if abs(err) < 0.12:
             break
         gain_db += err * 0.9
 
+    try:
+        import os
+        os.remove(CAND)
+    except OSError:
+        pass
     write_wav(DST, cand, sr)
     i, lra, tp = measure(DST)
     print(f"gain={gain_db:+.2f} dB -> {DST}")
