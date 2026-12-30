@@ -293,12 +293,22 @@ def build_captions(all_words, total_frames, clauses_word_flags):
         if end <= start: end = start + 2
         if idx[-1] == len(all_words) - 1: end = min(end + 2, total_frames)
         out.append(dict(start=start, end=end, text=text, wi=idx))
-    # enforce strictly increasing non-overlap
+    # enforce strictly increasing non-overlap (next.start > prev.end, every end > start)
     for i in range(len(out)):
         out[i]['start'] = max(0, min(out[i]['start'], total_frames - 1))
         out[i]['end'] = max(out[i]['start'] + 1, min(out[i]['end'], total_frames))
-        if i and out[i]['start'] <= out[i - 1]['end']:
-            out[i - 1]['end'] = out[i]['start'] - 1 if out[i]['start'] > out[i - 1]['start'] + 1 else out[i - 1]['start'] + 1
+    for i in range(1, len(out)):
+        if out[i]['start'] <= out[i - 1]['end']:
+            ws = all_words[out[i]['wi'][0]]['s'] * FPS
+            need = out[i - 1]['end'] + 1
+            if need <= ws + 2.5 and need < total_frames - 1:
+                out[i]['start'] = need
+                out[i]['end'] = min(total_frames, max(out[i]['end'], need + 1))
+            else:
+                out[i - 1]['end'] = out[i]['start'] - 1
+    for i in range(len(out)):
+        assert out[i]['end'] > out[i]['start'], (i, out[i])
+        assert i == 0 or out[i]['start'] > out[i - 1]['end'], (i, out[i - 1], out[i])
     return out
 
 def main():
