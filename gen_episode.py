@@ -250,12 +250,13 @@ def make_plan(ep, meta, clause, idx, plan_t0, plan_t1, words, state):
                 out.append((tt, vv)); last = tt
             return out
         pkeys = fix(pkeys); ekeys = fix(ekeys)
-        look = (-0.34 if actor_x[ai] < 0 else 0.34) * (1 if len(who) > 1 else 0.4)
+        alook = (-0.34 if actor_x[ai] < 0 else 0.34) * (1 if len(who) > 1 else 0.4)
         pr, ps = prop, side
         if ai > 0: pr = None
-        cast_out.append(cast_entry(w, actor_x[ai], actor_sc[ai], pkeys[0][1], ekeys[0][1], look, t0, t1, pkeys, ekeys, pr, ps))
-    plan = dict(id=f"p{idx+1:02d}", t0=round(t0, 3), t1=round(t1, 3), set=meta['set'], fov=fov, cam=cam, look=look, camTo=camTo, lookTo=look,
+        cast_out.append(cast_entry(w, actor_x[ai], actor_sc[ai], pkeys[0][1], ekeys[0][1], alook, t0, t1, pkeys, ekeys, pr, ps))
+    plan = dict(id=f"p{idx+1:02d}", t0=round(t0, 3), t1=round(t1, 3), set=meta['set'], fov=fov, cam=cam, look=look, camTo=camTo, lookTo=lookTo,
                 cast=cast_out)
+    assert len(cam) == 3 and len(look) == 3 and len(camTo) == 3 and len(lookTo) == 3, (idx, cam, look, camTo, lookTo)
     if meta['set'] in ('deck_day', 'deck_flag'):
         # flag state follows the narration
         if meta['set'] == 'deck_flag': plan['flag'] = 'white'

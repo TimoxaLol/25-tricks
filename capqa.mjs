@@ -7,7 +7,7 @@ const server = http.createServer((req, res) => { const u = decodeURIComponent(re
   res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(res); });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const b = await chromium.launch({ executablePath: process.env.CHROME || chromium.executablePath(), headless: true,
-  args: ['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader',...(process.env.GL === 'none' ? [] : [`--use-gl=${process.env.GL || 'angle'}`,`--use-angle=${process.env.ANGLE || 'swiftshader'}`]),'--ignore-gpu-blocklist','--disable-gpu-sandbox','--disable-gpu-watchdog'] });
+  args: ['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader',...(process.env.GL === 'none' ? [] : [`--use-gl=${process.env.GL || 'angle'}`,`--use-angle=${process.env.ANGLE || 'swiftshader'}`]),'--ignore-gpu-blocklist','--disable-gpu-sandbox','--disable-gpu-watchdog', ...(process.env.LOCAL_GL ? ['--disable-gpu-compositing'] : [])] });
 const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
 await p.goto(`http://127.0.0.1:${server.address().port}/index.html?qa=1`, { waitUntil: 'load' });
 await p.waitForFunction(() => window.__READY__ === true, null, { timeout: 600000 });

@@ -19,3 +19,7 @@ __pycache__/
 bin/
 pipeline/
 voice/
+web/shots.js
+web/captions.js
+web/words.js
+preview*/
